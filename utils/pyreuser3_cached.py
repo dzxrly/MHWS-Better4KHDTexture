@@ -7,6 +7,8 @@ from pyreuser3.core import RSZ_MAGIC, USR_MAGIC
 from pyreuser3.export import User3Exporter
 from pyreuser3.pack import User3Packer
 
+from .enums import EnumLookup
+
 
 class CachedREUser3Converter:
     """Reuse PyREUser3 exporter metadata and schema across all user3 operations."""
@@ -34,7 +36,8 @@ class CachedREUser3Converter:
             rsz_magic=self.rsz_magic,
         )
         metadata = self._prepare_exporter_metadata()
-        self.packer = self._new_shared_packer(metadata)
+        self.enums = EnumLookup(data=metadata[0])
+        self.packer = self._new_shared_packer(metadata=metadata)
 
     def readable(self, user3_path: Path, round_floats: bool = True) -> Any:
         tree = self.exporter._parse_user3(Path(user3_path))

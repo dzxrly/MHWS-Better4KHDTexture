@@ -41,8 +41,9 @@ python tools/build_data.py download
 python main.py
 ```
 
-本项目要求 `PyREUser3>=0.8.0`：可读 JSON 显示游戏运行时使用的有符号 Fixed ID，repack JSON 则保留稳定的无符号位模式，
-供构建逻辑按枚举身份安全匹配与回封。
+本项目要求 `PyREUser3>=0.10.0`。构建时由 `CachedREUser3Converter` 读取一次 `data/il2cpp_dump.json`，
+补丁、验证、读取和回封共用这次解析得到的枚举定义。枚举表、可读 JSON 和 repack JSON 中的数值均遵循枚举声明的位宽和符号。
+例如，`app.FieldDef.STAGE_Fixed` 是有符号 32 位整数，`ST101` 的值为 `-1226157568`。
 
 构建完成后会生成：
 
@@ -104,9 +105,9 @@ python tools/build_data.py download
 - `utils/verify.py`：读取同一份目标定义，构建后校验字段值
 - `utils/post_effect.py`：按 GUID 和参数类型校验 Common 场景库中已有的体积雾控制参数
 - `utils/package.py`：写入 `modinfo.ini`、复制 `cover.png`、生成 zip
-- `utils/pyreuser3_cached.py`：封装 `PyREUser3` 的读取、repack 和 pack
+- `utils/pyreuser3_cached.py` 负责缓存类型和枚举元数据，通过 `converter.enums` 提供枚举查询，并封装读取和回封操作
 - `utils/repack.py`：访问 repack JSON 的 helper，例如 `root_instance()`、`iter_ref_fields()`、`set_field()`
-- `utils/enums.py`：读取 `data/Enums_Internal.json` 并解析 enum 值
+- `utils/enums.py` 提供按类型和成员名查询枚举值的 `EnumLookup`，并用 `enum_int()` 提取枚举标签中的整数
 - `tools/build_data.py`：上传/下载大体积构建数据的 GitHub Release asset 工具
 - `data/natives/STM/`：按游戏相对路径保存构建使用的源 `user.3`
 - `example/`：示例输出结构
@@ -117,7 +118,7 @@ python tools/build_data.py download
 需要调整目标属性或目标数值时，优先修改 `utils/__init__.py`。`utils/patches.py` 和 `utils/verify.py`
 会读取同一份定义，通常不需要同步改两处逻辑。构建源文件按游戏相对路径位于 `data/natives/STM/`，`utils.build.TASKS`
 只包含本索引列出的 GraphicsManager、GraphicsPreset、RayTracingForStage、PostEffectCommon、OptionGraphics、OptionGraphicsPreset、AppStreaming、GrassCulling、MossCulling 和 FoliageManager。
-枚举字段必须通过 `data/Enums_Internal.json` 的类型与成员名解析，不能根据整数大小推断画质顺序。
+枚举字段必须通过 `converter.enums` 按类型和成员名解析，不能根据整数大小推断画质顺序。
 
 ### `GraphicsManagerSetting.user.3`
 
@@ -578,7 +579,7 @@ APP_STREAMING_PROTECT_TARGETS
 
 - `utils.build.TASKS` 是构建输入的唯一依据，当前包含上面列出的十个文件。
 - patch 与 verify 共用 `utils/__init__.py` 中的目标定义。新增或删除目标字段时，必须确认对应 patch 路径和验证范围仍然一致。
-- enum 目标必须由 `EnumLookup` 解析 `data/Enums_Internal.json` 中的类型与成员，禁止直接依据枚举整数大小推断质量高低。
+- 补丁和验证必须使用同一份 `EnumLookup`。关卡身份按枚举声明的整数值比较，保留负值，不额外转换为无符号整数。
 - GraphicsPreset 必须按 LOWEST、LOW、STANDARD、HIGH、HIGHEST 顺序包含 5 个 streaming texture setting 条目，且五档实际载荷必须完全命中同一目标。
 - GraphicsPreset 必须按 0、7000、10000、13000、17000MB 顺序包含 5 个 streaming texture limit 条目，保留阈值并统一为 10240MB 预算上限。
 - GraphicsPreset 必须恰好包含预期的 12 个 PC usage；除 `_Platform` 与 `_Usage` 外，其余顶层字段及嵌套引用载荷都必须与增强后的 `PC_Highest` 完全一致。

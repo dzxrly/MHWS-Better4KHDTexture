@@ -4,7 +4,6 @@ output/
 
 # Large build data stored as GitHub Release assets
 data/*.json
-!data/Enums_Internal.json
 
 # Python cache and local environments
 __pycache__/

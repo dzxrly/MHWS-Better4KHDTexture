@@ -8,7 +8,7 @@ from utils import (
     GRASS_CULLING_MODE_FIELD,
     resolve_target_value,
 )
-from utils.enums import EnumLookup, enum_int, enum_u32
+from utils.enums import EnumLookup, enum_int
 from utils.patches import patch_grass_culling
 from utils.repack import iter_ref_fields, root_instance
 from utils.verify import verify_grass_culling
@@ -17,11 +17,11 @@ from utils.verify import verify_grass_culling
 class GrassCullingStageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.enums = EnumLookup(
-            {
+            data={
                 "app.FieldDef.STAGE_Fixed": {
-                    "ST101": 3068809728,
-                    "ST102": 3435138240,
-                    "ST103": 3043886080,
+                    "ST101": -1226157568,
+                    "ST102": -859829056,
+                    "ST103": -1251081216,
                 }
             }
         )
@@ -40,16 +40,20 @@ class GrassCullingStageTests(unittest.TestCase):
         )
         actual = {
             (
-                enum_u32(entry[GRASS_CULLING_STAGE_ID_FIELD]),
-                enum_int(entry[GRASS_CULLING_MODE_FIELD]),
+                enum_int(value=entry[GRASS_CULLING_STAGE_ID_FIELD]),
+                enum_int(value=entry[GRASS_CULLING_MODE_FIELD]),
             ): entry
             for entry in iter_ref_fields(data, root_fields["_StageData"])
         }
-        for (stage_target, culling_mode), targets in (
-            GRASS_CULLING_STAGE_DATA_TARGETS.items()
-        ):
+        for (
+            stage_target,
+            culling_mode,
+        ), targets in GRASS_CULLING_STAGE_DATA_TARGETS.items():
             identity = (
-                enum_u32(resolve_target_value(stage_target, self.enums)),
+                resolve_target_value(
+                    value=stage_target,
+                    enums=self.enums,
+                ),
                 culling_mode,
             )
             entry = actual[identity]
@@ -91,11 +95,14 @@ class GrassCullingStageTests(unittest.TestCase):
 
         stage_rows = list(GRASS_CULLING_STAGE_DATA_TARGETS)
         for stage_target, culling_mode in reversed(stage_rows):
-            stage_id = resolve_target_value(stage_target, self.enums)
+            stage_id = resolve_target_value(
+                value=stage_target,
+                enums=self.enums,
+            )
             instances[str(next_id)] = {
                 "_class": "StageData",
                 "fields": {
-                    GRASS_CULLING_STAGE_ID_FIELD: self._as_signed_32(stage_id),
+                    GRASS_CULLING_STAGE_ID_FIELD: f"[{stage_id}] {stage_target[1]}",
                     GRASS_CULLING_MODE_FIELD: culling_mode,
                 },
             }
@@ -113,19 +120,11 @@ class GrassCullingStageTests(unittest.TestCase):
     ) -> list[tuple[int | None, int | None]]:
         return [
             (
-                enum_u32(entry.get(GRASS_CULLING_STAGE_ID_FIELD)),
-                enum_int(entry.get(GRASS_CULLING_MODE_FIELD)),
+                enum_int(value=entry.get(GRASS_CULLING_STAGE_ID_FIELD)),
+                enum_int(value=entry.get(GRASS_CULLING_MODE_FIELD)),
             )
             for entry in iter_ref_fields(data, refs)
         ]
-
-    @staticmethod
-    def _as_signed_32(value: object) -> int:
-        numeric = enum_int(value)
-        if numeric is None:
-            raise AssertionError(f"expected enum integer, got {value!r}")
-        normalized = numeric & 0xFFFFFFFF
-        return normalized - 0x100000000 if normalized >= 0x80000000 else normalized
 
 
 if __name__ == "__main__":

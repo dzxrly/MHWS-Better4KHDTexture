@@ -57,6 +57,6 @@ You can also run it locally after cloning the repository. The script downloads t
 ## Notes
 
 - `data/rszMHWS.json` and `data/il2cpp_dump.json` are ignored by Git.
-- Keep `data/Enums_Internal.json` in Git; it is small enough and needed directly by the build.
+- PyREUser3 0.10.0 or later reads enum definitions from `data/il2cpp_dump.json`. The build reuses those definitions for patching and verification.
 - Re-run `python tools/build_data.py upload` whenever the large data files change.
 - The script auto-detects the repository from `GITHUB_REPOSITORY`, `git remote.origin.url`, or `gh repo view`. Use `--repo owner/name` to override it.

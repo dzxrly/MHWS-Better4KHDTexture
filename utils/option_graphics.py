@@ -7,7 +7,7 @@ from . import (
     OPTION_GRAPHICS_ITEMS_FIELD,
     resolve_target_value,
 )
-from .enums import EnumLookup, enum_int, enum_u32
+from .enums import EnumLookup, enum_int
 from .repack import JsonDict, fields, iter_ref_fields
 
 
@@ -43,7 +43,7 @@ def iter_highest_mappings(
         if name == "_SandSnowWaterQuality":
             stage_orders = [
                 tuple(
-                    enum_u32(value=stage["_StageID_Fixed"])
+                    enum_int(value=stage["_StageID_Fixed"])
                     for stage in iter_ref_fields(
                         data=data,
                         refs=entry["_GroundSwitchLodDistanceArray"],

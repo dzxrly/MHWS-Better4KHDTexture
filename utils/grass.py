@@ -7,11 +7,9 @@ from . import (
     GRASS_CULLING_MODE_FIELD,
     GRASS_CULLING_STAGE_DATA_TARGETS,
     GRASS_CULLING_STAGE_ID_FIELD,
-    resolve_target_value,
 )
-from .enums import EnumLookup, enum_int, enum_u32
+from .enums import EnumLookup, enum_int
 from .repack import JsonDict
-
 
 GrassStageIdentity: TypeAlias = tuple[int, int]
 GrassStageMatch: TypeAlias = tuple[int, str, int, JsonDict, FieldTargets]
@@ -24,19 +22,21 @@ def match_grass_stage_entries(
     """Match stage rows by Fixed stage ID and culling mode, independent of order."""
 
     expected: dict[GrassStageIdentity, tuple[str, FieldTargets]] = {}
-    for (stage_target, culling_mode), targets in (
-        GRASS_CULLING_STAGE_DATA_TARGETS.items()
-    ):
-        stage_id = enum_u32(resolve_target_value(stage_target, enums))
-        if stage_id is None:
-            raise ValueError(f"invalid configured Grass stage: {stage_target!r}")
+    for (
+        (enum_type, stage_name),
+        culling_mode,
+    ), targets in GRASS_CULLING_STAGE_DATA_TARGETS.items():
+        stage_id = enums.value(
+            enum_type=enum_type,
+            member=stage_name,
+        )
         identity = (stage_id, culling_mode)
         if identity in expected:
             raise ValueError(
                 "duplicate configured Grass stage identity: "
                 f"{_describe_identity(identity, expected)}"
             )
-        expected[identity] = (stage_target[1], targets)
+        expected[identity] = (stage_name, targets)
 
     problems: list[str] = []
     if len(entries) != len(expected):
@@ -44,8 +44,8 @@ def match_grass_stage_entries(
 
     actual: dict[GrassStageIdentity, tuple[int, JsonDict]] = {}
     for index, entry in enumerate(entries):
-        stage_id = enum_u32(entry.get(GRASS_CULLING_STAGE_ID_FIELD))
-        culling_mode = enum_int(entry.get(GRASS_CULLING_MODE_FIELD))
+        stage_id = enum_int(value=entry.get(GRASS_CULLING_STAGE_ID_FIELD))
+        culling_mode = enum_int(value=entry.get(GRASS_CULLING_MODE_FIELD))
         if stage_id is None or culling_mode is None:
             problems.append(
                 f"entry {index} has invalid identity "

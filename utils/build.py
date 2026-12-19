@@ -130,11 +130,11 @@ def main(argv: list[str] | None = None) -> int:
     _print_runtime_hint()
     version = read_version(version_file)
     _require_build_data(data_dir)
-    enums = EnumLookup.load(data_dir / "Enums_Internal.json")
     converter = CachedREUser3Converter(
         schema_path=data_dir / "rszMHWS.json",
         il2cpp_dump_path=data_dir / "il2cpp_dump.json",
     )
+    enums = converter.enums
 
     skipped_cleanup = _clean_output_dir(output_dir, root)
     with OutputLog(output_dir / "output.log") as log:

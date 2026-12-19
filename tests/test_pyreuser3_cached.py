@@ -25,7 +25,6 @@ class CachedConverterTests(unittest.TestCase):
             {
                 "native_struct_layouts": self.layouts,
                 "enum_underlying_types": {"test.Flags": "U32"},
-                "bitset_rules": {"test.Bitset": "test.Flags"},
                 "generic_scalar_rules": {"test.Scalar": "test.Flags"},
                 "generic_container_rules": {
                     "test.Container": {
@@ -86,9 +85,15 @@ class CachedConverterTests(unittest.TestCase):
     def test_enum_context_preserves_flags_and_generic_rules(self) -> None:
         converter = self._converter(self.metadata)
         packer = converter.packer
+        self.assertEqual(
+            first=converter.enums.value(
+                enum_type="test.Flags",
+                member="C",
+            ),
+            second=4,
+        )
         self.assertEqual(packer.enum_lookup, converter.exporter.enum_lookup)
         self.assertEqual(packer.enum_underlying_types, {"test.Flags": "U32"})
-        self.assertEqual(packer.bitset_rules, {"test.Bitset": "test.Flags"})
         self.assertEqual(
             packer.class_default_enums,
             {"test.Scalar": "test.Flags", "test.Param": "test.Flags"},
