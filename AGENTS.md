@@ -41,7 +41,7 @@ python tools/build_data.py download
 python main.py
 ```
 
-本项目要求 `PyREUser3>=0.10.0`。构建时由 `CachedREUser3Converter` 读取一次 `data/il2cpp_dump.json`，
+本项目要求 `PyREUser3>=0.10.2`。构建时由 `CachedREUser3Converter` 读取一次 `data/il2cpp_dump.json`，
 补丁、验证、读取和回封共用这次解析得到的枚举定义。枚举表、可读 JSON 和 repack JSON 中的数值均遵循枚举声明的位宽和符号。
 例如，`app.FieldDef.STAGE_Fixed` 是有符号 32 位整数，`ST101` 的值为 `-1226157568`。
 

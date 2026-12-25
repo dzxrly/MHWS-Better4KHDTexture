@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 from pyreuser3.export import User3Exporter
 from pyreuser3.native_structs import NATIVE_STRUCT_CODECS
-from pyreuser3.pack import User3Packer
 from pyreuser3.pack.models import PackError
 from pyreuser3.schema import ClassDef, FieldDef, TypeDB
 
@@ -40,8 +39,6 @@ class CachedConverterTests(unittest.TestCase):
         source = Path(__file__)
         typedb = TypeDB({})
         with (
-            patch.object(User3Exporter, "_resolve_schema_path", return_value=source),
-            patch.object(User3Packer, "_resolve_schema_path", return_value=source),
             patch.object(TypeDB, "load", return_value=typedb) as load_schema,
             patch.object(
                 User3Exporter,
@@ -49,10 +46,25 @@ class CachedConverterTests(unittest.TestCase):
                 return_value=metadata,
             ) as load_metadata,
         ):
-            converter = CachedREUser3Converter(source, source)
+            converter = CachedREUser3Converter(
+                schema_path=source,
+                il2cpp_dump_path=source,
+            )
         load_schema.assert_called_once()
         load_metadata.assert_called_once_with(source)
         self.assertIs(converter.packer.typedb, converter.exporter.typedb)
+        self.assertIs(
+            expr1=converter.repack_exporter.typedb,
+            expr2=converter.exporter.typedb,
+        )
+        self.assertEqual(
+            first=converter.exporter.json_format,
+            second="readable",
+        )
+        self.assertEqual(
+            first=converter.repack_exporter.json_format,
+            second="repack",
+        )
         return converter
 
     def test_native_struct_values_use_validated_layouts(self) -> None:

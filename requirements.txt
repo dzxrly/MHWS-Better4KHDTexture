@@ -1,1 +1,1 @@
-PyREUser3>=0.10.0
+PyREUser3>=0.10.2
