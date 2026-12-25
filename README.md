@@ -23,11 +23,12 @@
 
 ## What it changes
 
-- Increases texture and mesh streaming budgets and makes small-object culling less aggressive. Grass stays visible farther away, and moss distance culling is disabled.
-- Uses the highest PC settings for shadows, vegetation density, ambient occlusion, and sand, snow, and water detail. Texture filtering is set to 16× anisotropic.
-- Turns off fog, volumetric fog, film grain, lens flare, god rays, and lens distortion in PC presets. Individual scenes can apply their own effects.
+- Increases texture and mesh streaming budgets, softens small-object culling, extends grass visibility, and disables moss distance culling.
+- Forces highest-tier PC and menu mappings for shadows, vegetation, fur, wind simulation (including Off), ground, water effects, ambient light, ambient occlusion, sky/clouds, contact shadows, global illumination, and sand, snow, and water detail. Sets texture filtering to 16× anisotropic, disables Variable Rate Shading, maps Low Bloom to High (keeping Off), and raises most overall preset items to Ultra except anti-aliasing, depth of field, and volumetric fog quality.
+- **Ray tracing stays requested at High even if you select Off in the menu**, keeping all PC presets unified.
+- Turns off fog, volumetric fog, film grain, lens flare, god rays, and lens distortion in PC presets. Upscaling, Native AA, and other post-processing behavior stay unchanged. Individual scenes can still apply their own effects.
 
-Higher streaming budgets can increase VRAM usage. The highest texture tier uses the game's High Resolution Texture Pack when available.
+These forced mappings, higher budgets, and always-on ray tracing requests can add GPU and VRAM load. Some menu choices ignore lower or Off selections, while individually saved screen space reflections and subsurface scattering can still override the overall preset. The highest texture tier uses the game's High Resolution Texture Pack when installed.
 
 ## Installation
 

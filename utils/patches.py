@@ -52,12 +52,15 @@ from . import (
     GRASS_CULLING_STAGE_DATA_LIST,
     MOSS_CULLING_ROOT_CLASS,
     MOSS_CULLING_TARGETS,
+    OPTION_GRAPHICS_BLOOM_EXPECTED_OPTIONS,
+    OPTION_GRAPHICS_BLOOM_TARGETS,
     OPTION_GRAPHICS_ITEMS_FIELD,
     OPTION_GRAPHICS_MESH_EXPECTED_OPTIONS,
     OPTION_GRAPHICS_MESH_OPTION_FIELD,
     OPTION_GRAPHICS_MESH_SETTING_FIELD,
     OPTION_GRAPHICS_MESH_TARGETS,
     OPTION_GRAPHICS_PRESET_EXPECTED_QUALITIES,
+    OPTION_GRAPHICS_PRESET_PRESERVED_FIELDS,
     OPTION_GRAPHICS_PRESET_QUALITY_FIELD,
     OPTION_GRAPHICS_PRESET_ROOT_CLASS,
     OPTION_GRAPHICS_PRESET_TARGETS,
@@ -83,7 +86,12 @@ from . import (
 )
 from .enums import EnumLookup, enum_int
 from .grass import match_grass_stage_entries
-from .option_graphics import iter_highest_mappings
+from .option_graphics import (
+    gi_quality_entries,
+    iter_highest_mappings,
+    iter_highest_targets,
+    preset_settings,
+)
 from .post_effect import match_common_volumetric_fog_controls
 from .repack import (
     JsonDict,
@@ -123,6 +131,20 @@ def patch_graphics_preset(data: JsonDict, enums: EnumLookup) -> list[str]:
     _patch_streaming_texture_limit(data, root_fields, enums, changes)
     _patch_streaming_mesh_limits(data, root_fields, enums, changes)
     _patch_ray_tracing_manager(data, root_fields, enums, changes)
+    high, *lower = gi_quality_entries(
+        data=data,
+        root_fields=root_fields,
+        enums=enums,
+    )
+    for entry in lower:
+        _copy_instance_payload(
+            data=data,
+            source=high,
+            target=entry,
+            changes=changes,
+            context=f"Graphics.GIQualitySettings[{entry['_Type']}]",
+            preserved_fields={"_Type"},
+        )
     _patch_pc_graphics_presets(data, root_fields, enums, changes)
     return changes
 
@@ -214,21 +236,47 @@ def patch_option_graphics(data: JsonDict, enums: EnumLookup) -> list[str]:
         data,
         root_fields.get(OPTION_GRAPHICS_RAY_TRACING_SETTING_FIELD),
     )
+    _patch_keyed_target_list(
+        data=data,
+        refs=ray_tracing_setting[OPTION_GRAPHICS_ITEMS_FIELD],
+        key_field=OPTION_GRAPHICS_RAY_TRACING_OPTION_FIELD,
+        expected_keys=OPTION_GRAPHICS_RAY_TRACING_EXPECTED_OPTIONS,
+        targets=OPTION_GRAPHICS_RAY_TRACING_TARGETS,
+        enums=enums,
+        changes=changes,
+        context="OptionGraphics.RayTracing",
+    )
+    bloom = fields(
+        data=data,
+        ref=root_fields["_Bloom"],
+    )
     _patch_keyed_exact_target_list(
-        data,
-        ray_tracing_setting.get(OPTION_GRAPHICS_ITEMS_FIELD),
-        OPTION_GRAPHICS_RAY_TRACING_OPTION_FIELD,
-        OPTION_GRAPHICS_RAY_TRACING_EXPECTED_OPTIONS,
-        OPTION_GRAPHICS_RAY_TRACING_TARGETS,
-        enums,
-        changes,
-        "OptionGraphics.RayTracing",
+        data=data,
+        refs=bloom[OPTION_GRAPHICS_ITEMS_FIELD],
+        key_field="_Option",
+        expected_keys=OPTION_GRAPHICS_BLOOM_EXPECTED_OPTIONS,
+        targets=OPTION_GRAPHICS_BLOOM_TARGETS,
+        enums=enums,
+        changes=changes,
+        context="OptionGraphics.Bloom",
     )
     for name, highest, entries, preserved_fields in iter_highest_mappings(
         data=data,
         root_fields=root_fields,
         enums=enums,
     ):
+        for path, target, targets in iter_highest_targets(
+            data=data,
+            name=name,
+            highest=highest,
+        ):
+            _apply_field_targets(
+                target=target,
+                targets=targets,
+                enums=enums,
+                changes=changes,
+                context=f"OptionGraphics.{path}",
+            )
         for entry in entries:
             if entry is highest:
                 continue
@@ -259,6 +307,20 @@ def patch_option_graphics_preset(data: JsonDict, enums: EnumLookup) -> list[str]
     if not isinstance(root_fields, dict):
         raise ValueError(f"{OPTION_GRAPHICS_PRESET_ROOT_CLASS} root has no fields")
 
+    ultra, *lower = preset_settings(
+        data=data,
+        root_fields=root_fields,
+        enums=enums,
+    )
+    for entry in lower:
+        _copy_instance_payload(
+            data=data,
+            source=ultra,
+            target=entry,
+            changes=changes,
+            context=f"OptionGraphicsPreset.Settings[{entry[OPTION_GRAPHICS_PRESET_QUALITY_FIELD]}]",
+            preserved_fields=OPTION_GRAPHICS_PRESET_PRESERVED_FIELDS,
+        )
     for name, targets in OPTION_GRAPHICS_PRESET_TARGETS.items():
         _patch_keyed_target_list(
             data=data,

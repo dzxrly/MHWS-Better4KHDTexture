@@ -127,6 +127,14 @@ GRAPHICS_PC_EXPECTED_USAGES = {
 }
 GRAPHICS_PC_HIGHEST_USAGE = 103
 
+GRAPHICS_GI_EXPECTED_TYPES = tuple(
+    enum_target(
+        enum_type="ace.cGraphicsSetting.GI_QUALITY",
+        member=member,
+    )
+    for member in ("HIGH", "MIDDLE", "LOW", "OUTDOOR_LIGHT_PROBE")
+)
+
 GRAPHICS_PC_PRESET_TARGETS: FieldTargets = {
     "_StreamingTextureQuality": enum_target(
         "ace.cGraphicsSetting.STREAMING_TEXTURE_QUALITY",
@@ -176,6 +184,9 @@ GRAPHICS_PC_PRESET_TARGETS: FieldTargets = {
     "_AllowOverCommitMesh": True,
     "_StreamingMeshOvercommitLOD": 0,
     "_SpeedTreeSmallObjectCulling": 0.0,
+    "_SpeedTreeWind_Leaf": 2000.0,
+    "_SpeedTreeWind_Branch": 2000.0,
+    "_SpeedTreeWind_Global": 2000.0,
     "_LodBiasSpeedTree": 0,
     "_StreamingMeshMinimumLODSpeedTree": 0,
     "_TextureLoadLevelBias": 0,
@@ -195,30 +206,56 @@ GRAPHICS_PC_PRESET_TARGETS: FieldTargets = {
         "FAR",
     ),
     "_EnableFoliageDensityCulling": False,
+    "_GrassPushCollision": True,
     "_VRSSetting": enum_target("via.render.RenderConfig.VRSType", "Off"),
     "_GIPointCloudQuality": 0,
-    "_GIQuality": 0,
+    "_GIQuality": GRAPHICS_GI_EXPECTED_TYPES[0],
+    "_GroundQuality": enum_target(
+        enum_type="ace.cGraphicsSetting.GROUND_QUALITY",
+        member="HIGH",
+    ),
     "_UseLowGround": False,
     "_UseLowShellFur": False,
+    "_ShadowCastFur": True,
+    "_WindSimulationQuality": enum_target(
+        enum_type="ace.cGraphicsSetting.WIND_SIMULATION_QUALITY",
+        member="HIGH",
+    ),
     "_UseLowWindSimulation": False,
     "_UseLowWaterSimulation": False,
     "_AOSetting": enum_target(
-        enum_type="via.render.RenderConfig.Quality", member="LOW"
+        enum_type="via.render.RenderConfig.Quality",
+        member="HIGHEST",
     ),
     "_SSAO_HalfResolution": False,
     "_GeometryAO_HalfResolution": False,
+    "_ContactShadowSetting": enum_target(
+        enum_type="via.render.RenderConfig.OptionSetting",
+        member="CUSTOM",
+    ),
+    "_SSR_Enable": True,
+    "_SSSSS_Enable": True,
     "_ParticleLightingResolution": enum_target(
         "via.effect.ParticleLightingResolution",
         "Best",
     ),
     "_StrandShadingQuality": 0,
+    "_Bloom_Enable": True,
+    "_Bloom_ReductionLevel": 5,
     "_Bloom_IsHighPrecision": True,
     "_MainRaymarchResolution": enum_target("via.render.Cloudscape2.Resolution", "Full"),
     "_IBLRaymarchResolution": enum_target(
         "via.render.Cloudscape2.IBLResolution", "Full"
     ),
     "_IBLRaymarchScale": 1.0,
-    "_IBLPartialDrawFrame": 4,
+    "_IBLPartialDrawFrame": 1,
+    "_MainRaymarchNum": 128,
+    "_ShadowRaymarchNum": 7,
+    "_ResourceOption": enum_target(
+        enum_type="app.StdCld2Controller.StdCld2SystemParams.StdCld2ResourceOption",
+        member="High",
+    ),
+    "_UpscaleBoundaryBlendAdjuster": 0.0,
 }
 
 
@@ -264,6 +301,10 @@ OPTION_GRAPHICS_SKY_CLOUD_TARGETS: FieldTargets = {
         "_IBLRaymarchResolution",
         "_IBLRaymarchScale",
         "_IBLPartialDrawFrame",
+        "_MainRaymarchNum",
+        "_ShadowRaymarchNum",
+        "_ResourceOption",
+        "_UpscaleBoundaryBlendAdjuster",
     )
 }
 
@@ -275,21 +316,26 @@ OPTION_GRAPHICS_RAY_TRACING_EXPECTED_OPTIONS = (
     enum_target("app.OptionParamDef.RAYTRACING_SETTINGS", "LOW"),
     enum_target("app.OptionParamDef.RAYTRACING_SETTINGS", "OFF"),
 )
-OPTION_GRAPHICS_RAY_TRACING_HIGH_TARGETS: FieldTargets = {
+OPTION_GRAPHICS_RAY_TRACING_TARGETS: FieldTargets = {
     "_Enable": True,
     "_Quality": enum_target("via.render.RenderConfig.Quality", "HIGH"),
     "_RayTracingResRatio": 1.0,
 }
-OPTION_GRAPHICS_RAY_TRACING_OFF_TARGETS: FieldTargets = {
-    "_Enable": False,
-    "_Quality": enum_target("via.render.RenderConfig.Quality", "NONE"),
-    "_RayTracingResRatio": 1.0,
+OPTION_GRAPHICS_BLOOM_EXPECTED_OPTIONS = tuple(
+    enum_target(
+        enum_type="app.OptionParamDef.BLOOM",
+        member=member,
+    )
+    for member in ("HIGH", "LOW", "OFF")
+)
+OPTION_GRAPHICS_BLOOM_HIGH_TARGETS: FieldTargets = {
+    "_Enable": GRAPHICS_PC_PRESET_TARGETS["_Bloom_Enable"],
+    "_ReductionLevel": GRAPHICS_PC_PRESET_TARGETS["_Bloom_ReductionLevel"],
 }
-OPTION_GRAPHICS_RAY_TRACING_TARGETS: tuple[FieldTargets, ...] = (
-    OPTION_GRAPHICS_RAY_TRACING_HIGH_TARGETS,
-    OPTION_GRAPHICS_RAY_TRACING_HIGH_TARGETS,
-    OPTION_GRAPHICS_RAY_TRACING_HIGH_TARGETS,
-    OPTION_GRAPHICS_RAY_TRACING_OFF_TARGETS,
+OPTION_GRAPHICS_BLOOM_TARGETS: tuple[FieldTargets, ...] = (
+    OPTION_GRAPHICS_BLOOM_HIGH_TARGETS,
+    OPTION_GRAPHICS_BLOOM_HIGH_TARGETS,
+    {},  # Leave the original OFF payload intact.
 )
 
 OPTION_GRAPHICS_HIGHEST_OPTIONS: dict[str, EnumTarget] = {
@@ -317,7 +363,64 @@ OPTION_GRAPHICS_HIGHEST_OPTIONS: dict[str, EnumTarget] = {
     "_SandSnowWaterQuality": enum_target(
         enum_type="app.OptionParamDef.SAND_SNOW_WATER_QUALITY", member="HIGHEST"
     ),
+    "_PlantQuality": enum_target(
+        enum_type="app.OptionParamDef.PLANT_QUALITY",
+        member="HIGH",
+    ),
+    "_FurQuality": enum_target(
+        enum_type="app.OptionParamDef.FUR_QUALITY",
+        member="HIGH",
+    ),
+    "_WindFluidSimulation": enum_target(
+        enum_type="app.OptionParamDef.WIND_FLUID_SIMULATION",
+        member="HIGH",
+    ),
+    "_GroundQuality": enum_target(
+        enum_type="app.OptionParamDef.GROUND_QUALITY",
+        member="HIGH",
+    ),
+    "_WaterFluidEffect": enum_target(
+        enum_type="app.OptionParamDef.WATER_FLUID_EFFECT",
+        member="ENABLE",
+    ),
+    "_AmbientLight": enum_target(
+        enum_type="app.OptionParamDef.AMBIENT_LIGHT",
+        member="HIGH",
+    ),
+    "_VariableRateShading": enum_target(
+        enum_type="app.OptionParamDef.VARIABLE_RATE_SHADING",
+        member="OFF",
+    ),
+    "_ContactShadow": enum_target(
+        enum_type="app.Option.ON_OFF",
+        member="ON",
+    ),
+    "_PlantShaking": enum_target(
+        enum_type="app.Option.ON_OFF",
+        member="ON",
+    ),
+    "_PlantCollision": enum_target(
+        enum_type="app.OptionParamDef.PLANT_COLLISION",
+        member="ON",
+    ),
 }
+
+OPTION_GRAPHICS_HIGHEST_TARGETS: dict[str, FieldTargets] = {
+    "_AmbientOcclusion": {
+        "_AOSetting": GRAPHICS_PC_PRESET_TARGETS["_AOSetting"],
+        "_SSAO_HalfResolution": GRAPHICS_PC_PRESET_TARGETS["_SSAO_HalfResolution"],
+    },
+    "_PlantShaking": {
+        "_Leaf": GRAPHICS_PC_PRESET_TARGETS["_SpeedTreeWind_Leaf"],
+        "_Branch": GRAPHICS_PC_PRESET_TARGETS["_SpeedTreeWind_Branch"],
+        "_Global": GRAPHICS_PC_PRESET_TARGETS["_SpeedTreeWind_Global"],
+    },
+    "_SandSnowWaterQuality": {
+        "_MaxClipmapSizeInMeters": 2048,
+        "_SwitchDistanceScaleAfterLod2": 5.0,
+    },
+}
+OPTION_GRAPHICS_GROUND_LOD_TARGETS: FieldTargets = {"_LOD1": 512.0}
 
 # The HIGHEST menu item is DLC-only. HIGH's base-game texture level is 0.
 OPTION_GRAPHICS_TEXTURE_NO_DLC_HIGHEST = -1
@@ -325,6 +428,12 @@ OPTION_GRAPHICS_TEXTURE_NO_DLC_FALLBACK = 0
 
 OPTION_GRAPHICS_PRESET_ROOT_CLASS = "OptionGraphicsPresetData"
 OPTION_GRAPHICS_PRESET_QUALITY_FIELD = "_Quality"
+OPTION_GRAPHICS_PRESET_PRESERVED_FIELDS = {
+    OPTION_GRAPHICS_PRESET_QUALITY_FIELD,
+    "_AntiAliasing",
+    "_VolumeFogQuality",
+    "_DepthOfField",
+}
 OPTION_GRAPHICS_PRESET_EXPECTED_QUALITIES = (
     enum_target("app.OptionParamDef.PRESET_QUALITY", "ULTRA"),
     enum_target("app.OptionParamDef.PRESET_QUALITY", "HIGH"),
@@ -343,6 +452,7 @@ OPTION_GRAPHICS_PRESET_TARGETS: dict[str, FieldTargets] = {
     "_SandSnowWaterQuality": {
         "_Value": OPTION_GRAPHICS_HIGHEST_OPTIONS["_SandSnowWaterQuality"]
     },
+    "_GroundQuality": {"_Value": OPTION_GRAPHICS_HIGHEST_OPTIONS["_GroundQuality"]},
 }
 
 

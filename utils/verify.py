@@ -48,12 +48,15 @@ from . import (
     GRASS_CULLING_STAGE_DATA_LIST,
     MOSS_CULLING_ROOT_CLASS,
     MOSS_CULLING_TARGETS,
+    OPTION_GRAPHICS_BLOOM_EXPECTED_OPTIONS,
+    OPTION_GRAPHICS_BLOOM_TARGETS,
     OPTION_GRAPHICS_ITEMS_FIELD,
     OPTION_GRAPHICS_MESH_EXPECTED_OPTIONS,
     OPTION_GRAPHICS_MESH_OPTION_FIELD,
     OPTION_GRAPHICS_MESH_SETTING_FIELD,
     OPTION_GRAPHICS_MESH_TARGETS,
     OPTION_GRAPHICS_PRESET_EXPECTED_QUALITIES,
+    OPTION_GRAPHICS_PRESET_PRESERVED_FIELDS,
     OPTION_GRAPHICS_PRESET_QUALITY_FIELD,
     OPTION_GRAPHICS_PRESET_ROOT_CLASS,
     OPTION_GRAPHICS_PRESET_TARGETS,
@@ -80,7 +83,12 @@ from . import (
 )
 from .enums import EnumLookup, enum_int
 from .grass import match_grass_stage_entries
-from .option_graphics import iter_highest_mappings
+from .option_graphics import (
+    gi_quality_entries,
+    iter_highest_mappings,
+    iter_highest_targets,
+    preset_settings,
+)
 from .post_effect import match_common_volumetric_fog_controls
 from .repack import JsonDict, fields, instance, iter_ref_fields, root_instance
 
@@ -204,6 +212,21 @@ def verify_graphics_preset(data: JsonDict, enums: EnumLookup) -> list[str]:
     _expect_field_targets(
         manager, GRAPHICS_RAY_TRACING_MANAGER_TARGETS, enums, messages
     )
+
+    high, *lower = gi_quality_entries(
+        data=data,
+        root_fields=root_fields,
+        enums=enums,
+    )
+    for entry in lower:
+        _expect_same_instance_payload(
+            data=data,
+            expected=high,
+            actual=entry,
+            messages=messages,
+            context=f"Graphics.GIQualitySettings[{entry['_Type']}]",
+            ignored_fields={"_Type"},
+        )
 
     presets = _find_pc_graphics_presets(data, root_fields)
     template = next(
@@ -334,21 +357,50 @@ def verify_option_graphics(data: JsonDict, enums: EnumLookup) -> list[str]:
         data,
         root_fields[OPTION_GRAPHICS_RAY_TRACING_SETTING_FIELD],
     )
+    _expect_keyed_target_list(
+        data=data,
+        refs=ray_tracing_setting[OPTION_GRAPHICS_ITEMS_FIELD],
+        key_field=OPTION_GRAPHICS_RAY_TRACING_OPTION_FIELD,
+        expected_keys=OPTION_GRAPHICS_RAY_TRACING_EXPECTED_OPTIONS,
+        targets=OPTION_GRAPHICS_RAY_TRACING_TARGETS,
+        enums=enums,
+        messages=messages,
+        context="OptionGraphics.RayTracing",
+    )
+    bloom = fields(
+        data=data,
+        ref=root_fields["_Bloom"],
+    )
     _expect_keyed_exact_target_list(
-        data,
-        ray_tracing_setting[OPTION_GRAPHICS_ITEMS_FIELD],
-        OPTION_GRAPHICS_RAY_TRACING_OPTION_FIELD,
-        OPTION_GRAPHICS_RAY_TRACING_EXPECTED_OPTIONS,
-        OPTION_GRAPHICS_RAY_TRACING_TARGETS,
-        enums,
-        messages,
-        "OptionGraphics.RayTracing",
+        data=data,
+        refs=bloom[OPTION_GRAPHICS_ITEMS_FIELD],
+        key_field="_Option",
+        expected_keys=OPTION_GRAPHICS_BLOOM_EXPECTED_OPTIONS,
+        targets=OPTION_GRAPHICS_BLOOM_TARGETS,
+        enums=enums,
+        messages=messages,
+        context="OptionGraphics.Bloom",
     )
     for name, highest, entries, preserved_fields in iter_highest_mappings(
         data=data,
         root_fields=root_fields,
         enums=enums,
     ):
+        for path, target, targets in iter_highest_targets(
+            data=data,
+            name=name,
+            highest=highest,
+        ):
+            entry_messages: list[str] = []
+            _expect_field_targets(
+                target=target,
+                targets=targets,
+                enums=enums,
+                messages=entry_messages,
+            )
+            messages.extend(
+                f"OptionGraphics.{path}.{message}" for message in entry_messages
+            )
         for entry in entries:
             context = f"OptionGraphics.{name}[{entry['_Option']}]"
             if entry is not highest:
@@ -377,6 +429,20 @@ def verify_option_graphics_preset(data: JsonDict, enums: EnumLookup) -> list[str
     root = root_instance(data, OPTION_GRAPHICS_PRESET_ROOT_CLASS)
     root_fields = root["fields"]
     messages: list[str] = []
+    ultra, *lower = preset_settings(
+        data=data,
+        root_fields=root_fields,
+        enums=enums,
+    )
+    for entry in lower:
+        _expect_same_instance_payload(
+            data=data,
+            expected=ultra,
+            actual=entry,
+            messages=messages,
+            context=f"OptionGraphicsPreset.Settings[{entry[OPTION_GRAPHICS_PRESET_QUALITY_FIELD]}]",
+            ignored_fields=OPTION_GRAPHICS_PRESET_PRESERVED_FIELDS,
+        )
     for name, targets in OPTION_GRAPHICS_PRESET_TARGETS.items():
         _expect_keyed_target_list(
             data=data,
@@ -625,7 +691,7 @@ def _expect_same_instance_payload(
                 )
         elif actual_value != expected_value:
             messages.append(
-                f"{context}.{name}: expected PC_Highest value "
+                f"{context}.{name}: expected template value "
                 f"{expected_value!r}, got {actual_value!r}"
             )
 

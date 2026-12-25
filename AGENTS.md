@@ -9,7 +9,7 @@
 - 将 MPMR LOD 与小物体剔除的参考分辨率固定为 2160p，避免 DLSS 内部分辨率降低时过早切换 LOD。
 - 将普通 meshlet、最低质量 meshlet 和 SpeedTree 的小物体剔除阈值设为 `0.0`。该字段数值越大，剔除越激进。
 - 以增强后的 `PC_Highest` 为唯一模板覆盖全部 12 个 PC usage，只保留各条目的 `_Platform` 与 `_Usage` 身份字段。
-- 同步修改 UI 图形选项映射，使 Mesh、天空/云、光追和小物体剔除相关选项在保存值重新应用后仍保持项目目标。
+- 同步修改 UI 图形选项与预设映射，使保存值重新应用后仍保持项目目标（具体字段见下方修改索引）。
 - 将 mesh overcommit 路径以及 `_StreamingMeshLimitList` 全部 13 个状态固定到最低 LOD 0。
 - 保留 `_StreamingMeshLimitList` 的质量分组、状态数量及 VRAM 回滞阈值，不改变新版状态机结构。
 - 使用 4096MB mesh streaming 池和 10240MB texture streaming 预算；minimum、OOV、breadth-first 与 VRAM-limit 分辨率均为 1024。
@@ -19,10 +19,12 @@
 - 使用 0.5 秒 dithered LOD 过渡，并关闭 shadow LOD、shadow cache LOD 与两种 shadow caster culling。
 - PC 阴影质量设为 `HIGHEST`（4），阴影距离统一选用原版 `FAR` 档，远景阴影采用原版高档。
 - 关闭苔藓距离剔除和植被专用的 200 米纹理流送距离阈值。
-- 纹理、纹理过滤、植被密度、阴影质量与距离、远景阴影、环境光遮蔽和沙雪水选项使用原版最高档载荷。
+- 纹理、纹理过滤、植被密度、阴影质量与距离和远景阴影使用原版最高档载荷；环境光遮蔽改用 `HIGHEST`（4）全分辨率；沙雪水与植被摇动启用更远距离参数；`_GIQualitySettings` 保留 `_Type`，用 `High`（0）载荷覆盖 `1` 和 `2`，`3`（户外）保持不变。
+- 光追菜单全部 4 个 `_Option` 身份（含 `OFF`）统一应用启用/`HIGH`/`1.0`，保持 12 个 PC usage 完全一致。
+- 天空/云 6 档与 PC 预设同步全分辨率 raymarch、`_IBLPartialDrawFrame: 1`、`_MainRaymarchNum: 128`、`_ShadowRaymarchNum: 7`、`_ResourceOption: High` 与 `_UpscaleBoundaryBlendAdjuster: 0.0`。
 
 这些修改可以覆盖相关 `user.3` 暴露出的静态 LOD/Streaming 路径，但不会禁用模型资源自身写死的 LOD，也不会设置运行时的
-`via.render.MPMR.DisableLOD`。
+`via.render.MPMR.DisableLOD`。此外，游戏 PC 初始化会将光追的 GI、阴影和透明物体三个子开关清零，玩家单独保存的屏幕空间反射（SSR）与次表面散射（SSS）等选项仍可能覆盖总体预设。
 
 ## 后处理设置
 
@@ -31,6 +33,8 @@
 
 `PostEffectCommonSceneBank.user.3` 的 3 个体积雾控制参数全部设为关闭，实际将其中 2 个开启的 `_Enabled` 改为 `false`。
 该修改在对应 Common 场景参数被请求时生效，地图覆盖范围仍需游戏内验证。
+
+超分、Native AA、抗锯齿、景深、体积雾质量及其他既有后处理策略保持不变；Bloom 仅将 `LOW` 升为 `HIGH`（5），保留 `OFF`。
 
 ## 本地构建
 
@@ -338,23 +342,41 @@ GRAPHICS_PC_PRESET_TARGETS
 - _MeshCullingSetting: HIGHEST
 - _GrassCullingMode: FAR
 - _EnableFoliageDensityCulling: false
+- _GrassPushCollision: true
 - _VRSSetting: Off
 - _GIPointCloudQuality: 0
 - _GIQuality: 0
+- _GroundQuality: HIGH
 - _UseLowGround: false
 - _UseLowShellFur: false
+- _ShadowCastFur: true
+- _WindSimulationQuality: HIGH
 - _UseLowWindSimulation: false
 - _UseLowWaterSimulation: false
-- _AOSetting: LOW（原版环境光遮蔽 HIGH 菜单档的底层值）
+- _AOSetting: HIGHEST（4，`via.render.RenderConfig.Quality.HIGHEST`，保持全分辨率）
 - _SSAO_HalfResolution: false
 - _GeometryAO_HalfResolution: false
+- _ContactShadowSetting: CUSTOM
+- _SSR_Enable: true
+- _SSSSS_Enable: true
 - _ParticleLightingResolution: Best
 - _StrandShadingQuality: 0
+- _Bloom_Enable: true
+- _Bloom_ReductionLevel: 5
 - _Bloom_IsHighPrecision: true
 - _MainRaymarchResolution: Full
 - _IBLRaymarchResolution: Full
 - _IBLRaymarchScale: 1.0
-- _IBLPartialDrawFrame: 4
+- _IBLPartialDrawFrame: 1
+- _MainRaymarchNum: 128
+- _ShadowRaymarchNum: 7
+- _ResourceOption: High
+- _UpscaleBoundaryBlendAdjuster: 0.0
+- _SpeedTreeWind_Leaf: 2000
+- _SpeedTreeWind_Branch: 2000
+- _SpeedTreeWind_Global: 2000
+
+`_GIQualitySettings` 保留 `_Type` 身份键，用 `High`（0）载荷覆盖 `1` 和 `2`，`3`（户外）保持不变。
 
 `_StrandShadingQuality` 在目标 schema 中是未绑定 enum 的整数；当前值 `0` 对应官方预设中的 High。
 
@@ -462,25 +484,30 @@ ST101 的 specular ray 与 frustum 原本已为 300，因此预期修改 3 项�
 身份与顺序，绝不写入。构建只把每一项的实际 `_Value` 设为与 `GRAPHICS_PC_PRESET_TARGETS._MeshQuality` 相同的 `0`。
 
 `_SkyCloudQuality._Items` 必须按 HIGHEST、HIGH、STANDARD、LOW、LOWEST、SIMPLIFIED 保持 6 个 UI 选项；构建保留各项
-`_Option` 与所有非目标字段，只统一以下运行时载荷。该数组的条目没有单独的 `_Value` 包装字段，因此这 4 个字段就是对应
+`_Option` 与所有非目标字段，统一以下运行时载荷。该数组的条目没有单独的 `_Value` 包装字段，因此这些字段就是对应
 选项的实际载荷：
 
 - `_MainRaymarchResolution`: Full
 - `_IBLRaymarchResolution`: Full
 - `_IBLRaymarchScale`: 1.0
-- `_IBLPartialDrawFrame`: 4
+- `_IBLPartialDrawFrame`: 1
+- `_MainRaymarchNum`: 128
+- `_ShadowRaymarchNum`: 7
+- `_ResourceOption`: High
+- `_UpscaleBoundaryBlendAdjuster`: 0.0
 
 `_RayTracing._Items` 必须按 HIGH、STANDARD、LOW、OFF 保持 4 个 UI 选项。`_Option` 与 Mesh 菜单一样只用于校验身份和
-顺序，patch 绝不写入该字段。HIGH、STANDARD、LOW 三个非 OFF 条目的其余全部载荷统一为：
+顺序，patch 绝不写入该字段。全部 4 个条目（含 `OFF`）的其余载荷统一为：
 
 - `_Enable`: true
 - `_Quality`: HIGH（3）
 - `_RayTracingResRatio`: 1.0
 
-OFF 条目则固定为 `_Enable: false`、`_Quality: NONE`、`_RayTracingResRatio: 1.0`，确保关闭语义不被破坏。因此 UI 中保存的
-Mesh、天空/云或任一非 OFF 光追档位重新应用时，目标字段仍与静态 `GraphicsPreset` 一致。
+菜单保存的 Mesh、天空/云或任一光追档位重新应用时，目标字段均与静态 `GraphicsPreset` 保持一致。
 
-纹理、纹理过滤、植被密度、阴影质量、阴影距离、远景阴影、环境光遮蔽和沙雪水保留各自的 `_Option` 和原始顺序，各档应用对应的原版最高档载荷。纹理的 `HIGHEST` 保留无高清纹理包时的 `-1` 值，其余档位在无高清纹理包时统一采用原版 `HIGH` 的纹理级别。沙雪水包含地表及阴影细分级别 `4`、着色器切换距离 `500` 米、过渡距离 `60` 米、地表 clipmap 最大范围 `1024` 米和各关卡的细节层级切换参数。
+纹理、纹理过滤、植被密度、阴影质量、阴影距离、远景阴影、环境光遮蔽和沙雪水保留各自的 `_Option` 和原始顺序。其中纹理、纹理过滤、植被密度、阴影质量、阴影距离和远景阴影使用原版最高档载荷；纹理的 `HIGHEST` 保留无高清纹理包时的 `-1`，其余档位采用原版 `HIGH` 的纹理级别。环境光遮蔽使用 `via.render.RenderConfig.Quality.HIGHEST`（4）并保持全分辨率。沙雪水在原版最高档载荷（地表及阴影细分级别 `4`、着色器切换距离 `500` 米、过渡距离 `60` 米等）基础上，将全部嵌套关卡的 `LOD1` 设为 `512`、地表 clipmap 最大范围设为 `2048` 米、`LOD2` 后距离缩放设为 `5.0`，其余参数与关卡身份不变。
+
+以下选项同样保留 `_Option` 身份与顺序并统一到对应最高档：`_PlantQuality`（`HIGH`）、`_FurQuality`（`HIGH`）、`_WindFluidSimulation`（`HIGH`，含 `OFF`）、`_GroundQuality`（`HIGH`）、`_WaterFluidEffect`（`ENABLE`）、`_AmbientLight`（`HIGH`）、`_VariableRateShading`（`OFF`）、`_ContactShadow`（`ON`/`CUSTOM`）、`_PlantCollision`（`ON`）、`_PlantShaking`（`ON`，三个距离参数均设为 `2000` 米）。`_Bloom` 仅将 `LOW` 升为 `HIGH`（`5`），保留 `OFF`。
 
 ### `OptionGraphicsPresetData.user.3`
 
@@ -491,14 +518,14 @@ Mesh、天空/云或任一非 OFF 光追档位重新应用时，目标字段仍�
 - verify：`utils.verify.verify_option_graphics_preset`
 
 `_CullingSettings` 必须按 ULTRA、HIGH、STANDARD、LOW、LOWEST 保持 5 个预设档位；该表以 `_Quality` 而非 `_Option` 作为
-身份字段，patch 只校验而不写入。构建保留其他列表，
-并把五档实际剔除载荷统一为：
+身份字段，patch 只校验而不写入。构建保持 `_UpscaleMode` 整张表为源值，
+并把 `_CullingSettings` 五档实际剔除载荷统一为：
 
 - `_Value`: HIGHEST，对应运行时 `_MeshCullingSetting`
 - `_SmallObjectCulling`: 0.0，对应运行时 `_MeshletSmallObjectCulling`
 - `_MPMRSmallObjectCullingResolution`: 2160p，对应运行时 `_SmallObjectCullingResolution`
 
-独立的 `_SandSnowWaterQuality` 表也按 `_Quality` 保留原有身份和顺序，五档的 `_Value` 都设为 `HIGHEST`。总体预设 `_Settings` 中的菜单选择索引保留原值。
+独立的 `_SandSnowWaterQuality` 与 `_GroundQuality` 表也按 `_Quality` 保留原有身份和顺序，五档的 `_Value` 分别统一为 `HIGHEST` 与 `HIGH`。总体预设 `_Settings` 保留 5 档的 `_Quality` 身份以及抗锯齿、景深和体积雾质量 3 项，仅将其余 21 项统一为 `ULTRA` 档值（含屏幕空间反射、次表面散射、接触阴影等）。
 
 ### `AppStreamingControllerManagerSetting.user.3`
 
@@ -586,9 +613,10 @@ APP_STREAMING_PROTECT_TARGETS
 - GraphicsPreset 必须包含 13 个 streaming mesh limit 条目，且全部条目的 mesh/meshlet 最低 LOD 都必须为 0；数量不符时构建或验证必须失败。
 - RayTracingForStage 必须保持上述 11 个 stage 的数量、身份与原始顺序，只修改每项嵌套实验性光追块中的五个目标字段；`_Stage` 与降噪器字段不得被写入。
 - OptionGraphics 必须保持 3 个 Mesh、6 个天空/云以及 HIGH、STANDARD、LOW、OFF 共 4 个光追 UI 档位的 `_Option`
-  身份与顺序；所有非 OFF 光追档统一使用 HIGH/全分辨率载荷，OFF 必须保持关闭且任何身份键都不得被 patch 写入。
-- OptionGraphics 的八项最高档映射保留菜单身份与顺序。沙雪水的关卡成员必须在各档之间对应，纹理的无高清包取值单独验证。
-- OptionGraphicsPreset 必须保持 5 个剔除与沙雪水预设档位的身份与顺序，各档使用相同的 Mesh 剔除载荷和最高沙雪水档。
+  身份与顺序；全部 4 个光追档（含 OFF）统一为启用/`HIGH`/`1.0` 载荷，天空/云 6 档同步目标采样与混合参数，且任何身份键不得被 patch 写入。
+- OptionGraphics 既有八项与新增十项最高档映射均须保留身份与顺序并统一到目标载荷（`_Bloom` 仅升 `LOW` 至 `HIGH` 并保留 `OFF`）；沙雪水关卡成员须跨档对应，纹理无高清包取值单独验证。
+- `_GIQualitySettings` 必须保留 `_Type` 身份键，用 `High`（0）载荷覆盖 `1` 和 `2`，并保持 `3`（户外）不变。
+- OptionGraphicsPreset 必须保持 5 个剔除、沙雪水与地表预设档位的身份与顺序，各档分别统一为目标载荷；总体 `_Settings` 仅统一除 `_Quality`、抗锯齿、景深和体积雾质量外的 21 项为 `ULTRA` 档值。
 - GraphicsManager 只修改普通 streaming 资源过期帧数，对话专用过期帧数和其他字段保持源文件值。
 - GrassCulling 必须保持 4 个 `_Data` 和 12 个 `_StageData` 条目；构建保留原有顺序、stage ID 与 culling mode，但 `_StageData` 的写入与验证必须以 `(Fixed stage ID, culling mode)` 身份为准。身份重复、缺失或不在目标集合中时不得继续打包。
 - PostEffectCommon 必须包含预期的 3 个体积雾控制参数，按 GUID 校验身份并将已有 `_Enabled` 设为 `false`；保留所有引用与其他参数。
