@@ -90,7 +90,14 @@ from .option_graphics import (
     preset_settings,
 )
 from .post_effect import match_common_volumetric_fog_controls
-from .repack import JsonDict, fields, instance, iter_ref_fields, root_instance
+from .repack import (
+    JsonDict,
+    field_value_matches,
+    fields,
+    instance,
+    iter_ref_fields,
+    root_instance,
+)
 
 
 def verify_graphics_manager(data: JsonDict, enums: EnumLookup) -> list[str]:
@@ -706,13 +713,10 @@ def _contains_instance_refs(values: list[object]) -> bool:
 
 def _expect(target: JsonDict, name: str, expected: object, messages: list[str]) -> None:
     actual = target.get(name)
-    # PyREUser3 0.6.0 exposes enum scalars in repack JSON as labels such as
-    # "[3] StreamingTextureResolution_1024". Older releases returned the raw
-    # integer. Treat both representations as the same value while leaving bool,
-    # float, and ordinary string comparisons strict.
-    if type(expected) is int and enum_int(actual) == expected:
-        return
-    if actual != expected:
+    if not field_value_matches(
+        actual=actual,
+        expected=expected,
+    ):
         messages.append(f"{name}: expected {expected!r}, got {actual!r}")
 
 

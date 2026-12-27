@@ -38,14 +38,16 @@
 
 ## 本地构建
 
+请使用与 `data/natives/` 原件来自同一游戏正式版的类型模板 `data/rszMHWS.json` 和枚举数据 `data/il2cpp_dump.json`。
+本地已有匹配文件时跳过 `download`，以免覆盖。缺少文件时按下方“构建数据”一节补齐后再构建。
+
 ```powershell
 conda activate torch
 python -m pip install -r requirements.txt
-python tools/build_data.py download
 python main.py
 ```
 
-本项目要求 `PyREUser3>=0.10.2`。构建时由 `CachedREUser3Converter` 读取一次 `data/il2cpp_dump.json`，
+本项目要求 `PyREUser3>=0.10.3`。构建时由 `CachedREUser3Converter` 读取一次 `data/il2cpp_dump.json`，
 补丁、验证、读取和回封共用这次解析得到的枚举定义。枚举表、可读 JSON 和 repack JSON 中的数值均遵循枚举声明的位宽和符号。
 例如，`app.FieldDef.STAGE_Fixed` 是有符号 32 位整数，`ST101` 的值为 `-1226157568`。
 
@@ -66,7 +68,7 @@ assets，存放在专用的 `build-data` release：
 - `il2cpp_dump.json.gz`
 - `il2cpp_dump.json.gz.sha256`
 
-维护者在本地更新或初始化这些大文件后，运行：
+本地更新不会自动同步到远端。维护者需要在 GitHub Actions 构建前另行更新 `build-data` 中对应的文件。
 
 ```powershell
 python tools/build_data.py upload
@@ -78,13 +80,13 @@ python tools/build_data.py upload
 gh auth login
 ```
 
-本地 clone 后如缺少大文件，运行：
+本地克隆后如缺少这两个文件，请先确认远端 `build-data` 与当前正式版原件匹配，再执行下载。
 
 ```powershell
 python tools/build_data.py download
 ```
 
-脚本会下载、校验并解压回 `data/`。更多用法见 `tools/README.md`。
+脚本会下载、校验并解压回 `data/`，默认覆盖两个文件。只缺一个文件时用 `--file` 指定其路径，例如 `--file data/rszMHWS.json`。更多用法见 `tools/README.md`。
 
 ## GitHub Actions 发布
 
