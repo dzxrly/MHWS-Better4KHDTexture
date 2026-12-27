@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+from .enums import enum_int
 
 JsonDict = dict[str, Any]
 
@@ -56,6 +57,18 @@ def iter_ref_fields(data: JsonDict, refs: Any) -> Iterable[JsonDict]:
         yield fields(data, ref)
 
 
+def field_value_matches(actual: Any, expected: Any) -> bool:
+    # PyREUser3 labels enum values as "[3] HIGH" in repack JSON.
+    if (
+        type(expected) is int
+        and isinstance(actual, str)
+        and actual.startswith("[")
+        and "] " in actual
+    ):
+        return enum_int(value=actual) == expected
+    return actual == expected
+
+
 def set_field(
     target: JsonDict,
     name: str,
@@ -64,7 +77,9 @@ def set_field(
     context: str,
 ) -> None:
     old = target.get(name)
-    if old != value:
+    if not field_value_matches(
+        actual=old,
+        expected=value,
+    ):
         target[name] = value
         changes.append(f"{context}.{name}: {old!r} -> {value!r}")
-

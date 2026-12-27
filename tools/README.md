@@ -52,11 +52,15 @@ GitHub Actions runs this before building:
 python tools/build_data.py download
 ```
 
-You can also run it locally after cloning the repository. The script downloads the `.gz` files and matching `.sha256` files, verifies the compressed asset checksums, then restores the JSON files into `data/`.
+For local builds, use the type schema and enum dump from the same retail game build as the original files in `data/natives/`. Skip the download if you already have matching files. The command verifies the compressed asset checksums and overwrites both local files by default.
+
+If files are missing, first confirm that the remote `build-data` assets match the retail build. To download only the missing schema, run `python tools/build_data.py download --file data/rszMHWS.json`.
+
+Graphics Enhancement v2.15 uses the updated retail `rszMHWS.json` (107,461,354 bytes) and the same `il2cpp_dump.json` as v2.14. The only `build-data` assets that differ between these versions are `rszMHWS.json.gz` and `rszMHWS.json.gz.sha256`.
 
 ## Notes
 
 - `data/rszMHWS.json` and `data/il2cpp_dump.json` are ignored by Git.
-- PyREUser3 0.10.2 or later reads enum definitions from `data/il2cpp_dump.json`. The build reuses those definitions for patching and verification.
-- Re-run `python tools/build_data.py upload` whenever the large data files change.
+- PyREUser3 0.10.3 or later reads enum definitions from `data/il2cpp_dump.json`. The build reuses those definitions for patching and verification.
+- Local updates do not change the remote `build-data` release. Maintainers must upload the updated assets separately before GitHub Actions builds the mod.
 - The script auto-detects the repository from `GITHUB_REPOSITORY`, `git remote.origin.url`, or `gh repo view`. Use `--repo owner/name` to override it.
